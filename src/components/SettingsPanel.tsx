@@ -144,11 +144,25 @@ export default function SettingsPanel({ settings: s }: { settings: Settings }) {
       </section>
 
       <section>
-        <h2>Edge fill</h2>
+        <h2>Background</h2>
+        <label className="check">
+          <input id="set-bg" type="checkbox" checked={s.whiteBg}
+            onChange={(e) => updateSettings({ whiteBg: e.target.checked })} />
+          Replace background
+        </label>
         <div className="fill-row">
-          <input id="set-fill" type="color" aria-label="Edge fill colour" value={s.fill}
+          <input id="set-fill" type="color" aria-label="Background colour" value={s.fill}
             onChange={(e) => updateSettings({ fill: e.target.value })} />
-          <span>Fills any gap when the photo doesn’t reach the frame edge</span>
+          <span>
+            {s.whiteBg
+              ? "Background colour, also used for any gap at the frame edge"
+              : "Fills any gap when the photo doesn’t reach the frame edge"}
+          </span>
+          {s.fill.toLowerCase() !== "#ffffff" && (
+            <button type="button" onClick={() => updateSettings({ fill: "#ffffff" })}>
+              White
+            </button>
+          )}
         </div>
       </section>
     </aside>

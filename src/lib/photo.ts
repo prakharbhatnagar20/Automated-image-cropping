@@ -23,6 +23,8 @@ export type Photo = {
   adj: Adjust;
   /** Downscaled copy for previews and face finding. */
   preview: HTMLCanvasElement | null;
+  /** Person mask for `preview` (alpha = person), used to replace the background. */
+  mask: HTMLCanvasElement | null;
 };
 
 export const STATUS_LABEL: Record<Status, { label: string; tone: "" | "ok" | "warn" | "err" | "edit" }> = {

@@ -6,6 +6,7 @@ import PhotoCard from "./PhotoCard";
 import SettingsPanel from "./SettingsPanel";
 import { findHead, loadFaceFinder } from "@/lib/faceFinder";
 import { fallbackHead, NO_ADJUST, type Adjust, type HeadGeo } from "@/lib/geometry";
+import { keepSeedPerson, loadSegmenter, maskCanvas, segmentPeople } from "@/lib/segmenter";
 import { makePreview, renderFull, saveBlob, uniqueNames, type OutputFile } from "@/lib/images";
 import { isPhotoFile, type Photo, type Status } from "@/lib/photo";
 import { outPx, useSettings } from "@/lib/settings";
@@ -45,6 +46,7 @@ export default function Studio() {
   useEffect(() => {
     let mounted = true;
     loadFaceFinder().then((f) => mounted && setEngine(f ? "ready" : "off"));
+    loadSegmenter();
     return () => {
       mounted = false;
     };
@@ -80,22 +82,40 @@ export default function Studio() {
       if (!alive.current.has(id)) return;
       patch(id, { preview, geo: fallbackHead(), status: "detecting" });
 
-      const faceapi = await loadFaceFinder();
+      // Segment first: the person mask also tells which way is up in a turned photo.
+      const [faceapi, seg] = await Promise.all([loadFaceFinder(), loadSegmenter()]);
+      let people: ImageData | null = null;
+      if (seg) {
+        try {
+          people = segmentPeople(seg, preview);
+        } catch (e) {
+          console.warn("[id-photo] background removal failed", e);
+        }
+      }
+      if (!alive.current.has(id)) return;
       let found: HeadGeo | null = null;
       if (faceapi) {
         try {
-          found = await findHead(faceapi, preview);
+          found = await findHead(faceapi, preview, people && { a: people.data, w: people.width, h: people.height });
         } catch (e) {
           console.warn("[id-photo] detection failed", e);
         }
       }
       if (!alive.current.has(id)) return;
+      // Keep only the chosen person, so anyone else in the shot becomes background.
+      if (people && found) {
+        keepSeedPerson(people.data, people.width, people.height, {
+          x: found.cx * people.width,
+          y: found.eye * people.height,
+        });
+      }
+      const mask = people && maskCanvas(people);
       const auto: Status = found ? (found.multi ? "multi" : "ok") : faceapi ? "noface" : "manual";
       setPhotos((ps) =>
         ps.map((p) =>
           p.id !== id
             ? p
-            : { ...p, geo: found ?? p.geo, autoStatus: auto, status: p.status === "edited" ? "edited" : auto },
+            : { ...p, geo: found ?? p.geo, mask, autoStatus: auto, status: p.status === "edited" ? "edited" : auto },
         ),
       );
     },
@@ -117,6 +137,7 @@ export default function Studio() {
         geo: null,
         adj: NO_ADJUST,
         preview: null,
+        mask: null,
       }));
       setPhotos((ps) => [...ps, ...added]);
       for (const p of added) {
@@ -161,6 +182,7 @@ export default function Studio() {
     setPhotos((ps) => {
       const gone = ps.find((p) => p.id === id);
       if (gone?.preview) gone.preview.width = gone.preview.height = 0;
+      if (gone?.mask) gone.mask.width = gone.mask.height = 0;
       return ps.filter((p) => p.id !== id);
     });
   }, []);
@@ -170,7 +192,7 @@ export default function Studio() {
       const p = photosRef.current.find((x) => x.id === id);
       if (!p?.geo) return;
       try {
-        const [file] = await renderFull(p.file, p.geo, p.adj, settings, { rect: kind === "jpg", circle: kind === "png" });
+        const [file] = await renderFull(p.file, p.geo, p.adj, settings, p.mask, { rect: kind === "jpg", circle: kind === "png" });
         if (file) saveBlob(file.blob, file.name);
       } catch (e) {
         console.warn(e);
@@ -192,7 +214,7 @@ export default function Studio() {
         setProgress(`Preparing ${i + 1} of ${ready.length}…`);
         const p = ready[i];
         try {
-          entries.push(...(await renderFull(p.file, p.geo!, p.adj, settings)));
+          entries.push(...(await renderFull(p.file, p.geo!, p.adj, settings, p.mask)));
         } catch (e) {
           console.warn("[id-photo] render failed", p.name, e);
         }
@@ -223,7 +245,10 @@ export default function Studio() {
     if (!clearArmed) return setClearArmed(true);
     setClearArmed(false);
     alive.current.clear();
-    photos.forEach((p) => p.preview && (p.preview.width = p.preview.height = 0));
+    photos.forEach((p) => {
+      if (p.preview) p.preview.width = p.preview.height = 0;
+      if (p.mask) p.mask.width = p.mask.height = 0;
+    });
     setPhotos([]);
   };
 

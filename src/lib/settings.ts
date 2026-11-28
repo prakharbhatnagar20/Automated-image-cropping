@@ -16,6 +16,8 @@ export type Settings = {
   circle: boolean;
   enhance: boolean;
   strength: number;
+  /** Replace the photo's background with `fill`. */
+  whiteBg: boolean;
   fill: string;
 };
 
@@ -31,6 +33,7 @@ export const DEFAULTS: Settings = {
   circle: true,
   enhance: true,
   strength: 60,
+  whiteBg: true,
   fill: "#ffffff",
 };
 

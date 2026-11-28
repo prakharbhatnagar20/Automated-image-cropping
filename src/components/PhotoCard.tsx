@@ -27,7 +27,7 @@ function PhotoCard({ photo, settings, onAdjust, onReset, onRemove, onSave }: Pro
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const { W, H } = outPx(settings);
-  const { preview, geo, adj } = photo;
+  const { preview, geo, adj, mask } = photo;
 
   useEffect(() => {
     const c = canvasRef.current;
@@ -40,9 +40,9 @@ function PhotoCard({ photo, settings, onAdjust, onReset, onRemove, onSave }: Pro
       c.height = ch;
     }
     const ctx = c.getContext("2d", { willReadFrequently: true })!;
-    drawCrop(ctx, preview, preview.width, preview.height, geo, adj, settings, cw, ch);
+    drawCrop(ctx, preview, preview.width, preview.height, geo, adj, settings, cw, ch, mask);
     if (settings.enhance) enhance(ctx, cw, ch, settings.strength / 100, settings);
-  }, [preview, geo, adj, settings, W, H]);
+  }, [preview, geo, adj, mask, settings, W, H]);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!preview) return;

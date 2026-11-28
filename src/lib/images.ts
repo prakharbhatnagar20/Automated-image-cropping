@@ -54,6 +54,7 @@ export async function renderFull(
   geo: HeadGeo,
   adj: Adjust,
   s: Settings,
+  mask: HTMLCanvasElement | null,
   shapes: Shapes = { rect: s.rect, circle: s.circle },
 ): Promise<OutputFile[]> {
   const { W, H } = outPx(s);
@@ -63,7 +64,7 @@ export async function renderFull(
   c.height = H;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
   try {
-    drawCrop(ctx, full.src, full.w, full.h, geo, adj, s, W, H);
+    drawCrop(ctx, full.src, full.w, full.h, geo, adj, s, W, H, mask);
   } finally {
     full.close();
   }
